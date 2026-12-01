@@ -12,17 +12,39 @@ import {
   PermissionFlagsBits,
   SeparatorComponent,
   AutocompleteInteraction,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  EmbedBuilder,
 } from "discord.js";
 
-import randomUUID from 'crypto'
-
+import { randomUUID } from "node:crypto";
+import { db } from "../db.js";
 
 export const data = new SlashCommandBuilder()
   .setName("raid")
   .setDescription("Raid Related CMds")
   .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
   .addSubcommand((sub) =>
-    sub.setName("schedule").setDescription("schedules a raid "),
+    sub
+      .setName("schedule")
+      .setDescription("schedules a raid ")
+      .addIntegerOption((o) =>
+        o
+          .setName("timestamp")
+          .setDescription("UNIX timestamp (Not in the past)")
+          .setRequired(true),
+      )
+      .addStringOption((o) =>
+        o
+          .setName("notersf")
+          .setDescription("Note for the participants on the RSF side"),
+      )
+      .addStringOption((o) =>
+        o
+          .setName("notehcdf")
+          .setDescription("Note for the participants on the HCDF side"),
+      ),
   )
   .addSubcommand((sub) =>
     sub
@@ -156,10 +178,168 @@ export async function execute(
       flags: MessageFlags.IsComponentsV2,
     });
   }
-  if(sub === 'schedule'){
+  if (sub === "schedule") {
+    const timestamp = interaction.options.getInteger("timestamp", true);
+    const raidid = randomUUID();
+    const notersf = interaction.options.getString("notersf")?.trim() || "No Notes";
+    const notehcdf =
+      interaction.options.getString("notehcdf")?.trim() || "No Notes";
+    const noteDisplay = `Raid Notes: \n\`\`\`\n${notersf}\n\`\`\``;
+    const reactions_rsf = 0; // Replace with actual logic to get the number of reactions for RSF and HCDF
+    const reactions_hcdf = 0; // Replace with actual logic to get the number of reactions for RSF and HCDF
+    const noteDisplayhcdf = `Raid Notes: \n\`\`\`\n${notehcdf}\n\`\`\``;
 
-    await db (raids)({
-      .insert
-    })
+    if (timestamp * 1000 < Date.now()) {
+      const container = new ContainerBuilder()
+        .setAccentColor(Colors.Red)
+        .addTextDisplayComponents((text) =>
+          text.setContent(
+            "## Scheduling Error\nThat Unix Timestamp is in the past bro",
+          ),
+        );
+
+      await interaction.reply({
+        components: [container],
+        flags: MessageFlags.IsComponentsV2,
+      });
+      return;
+    }
+
+    await db("raids").insert({
+      raidID: raidid,
+      raid_host: interaction.user.id,
+      time: new Date(timestamp * 1000),
+      status: "scheduled",
+    });
+
+    const container = new ContainerBuilder()
+      .setAccentColor(Colors.Green)
+      .addTextDisplayComponents((TextDisplayComponent) =>
+        TextDisplayComponent.setContent(
+          `### Successfully scheduled a raid for <t:${timestamp}:t>, please don't forget to join. If you can't host it please cancel it.`,
+        ),
+      )
+      .addSeparatorComponents((SeparatorComponent) =>
+        SeparatorComponent.setDivider(true).setSpacing(
+          SeparatorSpacingSize.Large,
+        ),
+      )
+
+      .addTextDisplayComponents((TextDisplayComponent) =>
+        TextDisplayComponent.setContent(` Raid ID : \`\`\`${raidid}\`\`\` \n `),
+      )
+      .addTextDisplayComponents((TextDisplayComponent) =>
+        TextDisplayComponent.setContent(noteDisplay),
+      );
+    const rsfcontainer = new ContainerBuilder()
+      .setAccentColor(Colors.Red)
+      .addTextDisplayComponents((TextDisplayComponent) =>
+        TextDisplayComponent.setContent(
+          `# A Raid has been Scheduled for <t:${timestamp}:t>`,
+        ),
+      )
+      .addSeparatorComponents((SeparatorComponent) =>
+        SeparatorComponent.setDivider(true).setSpacing(
+          SeparatorSpacingSize.Large,
+        ),
+      )
+      .addTextDisplayComponents((TextDisplayComponent) =>
+        TextDisplayComponent.setContent("Listen to the Event Host."),
+      )
+      .addSeparatorComponents((SeparatorComponent) =>
+        SeparatorComponent.setDivider(true).setSpacing(
+          SeparatorSpacingSize.Large,
+        ),
+      )
+
+      .addTextDisplayComponents((TextDisplayComponent) =>
+        TextDisplayComponent.setContent(
+          ` Raid ID : \`\`\`${raidid}\`\`\` \nRaid Host : <@${interaction.user.id}>`,
+        ),
+      )
+      .addTextDisplayComponents((TextDisplayComponent) =>
+        TextDisplayComponent.setContent(noteDisplay),
+      );
+    await interaction.reply({
+      components: [container],
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    });
+
+    const channelId = process.env.RSF_CHANNEL_ID;
+    if (!channelId) {
+      throw new Error("RSF_CHANNEL_ID is missing.");
+    }
+    const channel = await interaction.client.channels.fetch(channelId);
+    if (!channel?.isSendable()) {
+      throw new Error("RSF_CHANNEL_ID does not identify a sendable channel.");
+    }
+    const hcdfChannelId = process.env.HCDF_CHANNEL_ID;
+    if (!hcdfChannelId) {
+      throw new Error("HCDF_CHANNEL_ID is missing.");
+    }
+    if (hcdfChannelId === channelId) {
+      throw new Error("RSF_CHANNEL_ID and HCDF_CHANNEL_ID must be different.");
+    }
+    const hcdfChannel =
+      await interaction.client.channels.fetch(hcdfChannelId);
+    if (!hcdfChannel?.isSendable()) {
+      throw new Error("HCDF_CHANNEL_ID does not identify a sendable channel.");
+    }
+    const msg = await channel.send({
+      components: [rsfcontainer],
+      flags: MessageFlags.IsComponentsV2,
+    });
+    const rsfreactions = new EmbedBuilder()
+      .setColor(Colors.Red)
+      .setTitle("Raid Reactions")
+      .setDescription(
+        `Minimum Reaction Requirement is 3 Reactions to host the Raid.`,
+      )
+      .addFields(
+        { name: "RSF_Reactions", value: `✅ Reactions ${reactions_rsf}` },
+        { name: "HCDF_Reactions", value: `✅ Reactions ${reactions_hcdf}` },
+      )
+      .setFooter({
+        text: `${interaction.client.user.username} ● <t:${Math.floor(interaction.createdTimestamp / 1000)}:F> ● Raid ID: ${raidid}`,
+      });
+    const hcdfcontainer = new ContainerBuilder()
+      .setAccentColor(Colors.Blue)
+      .addTextDisplayComponents((TextDisplayComponent) =>
+        TextDisplayComponent.setContent(`# HCDF Raid Details`),
+      )
+      .addSeparatorComponents((SeparatorComponent) =>
+        SeparatorComponent.setDivider(true).setSpacing(
+          SeparatorSpacingSize.Large,
+        ),
+      )
+      .addTextDisplayComponents((TextDisplayComponent) =>
+        TextDisplayComponent.setContent(
+          ` Raid ID : \`\`\`${raidid}\`\`\` \nRaid Host : <@${interaction.user.id}>`,
+        ),
+      )
+      .addTextDisplayComponents((TextDisplayComponent) =>
+        TextDisplayComponent.setContent(noteDisplayhcdf),
+      );
+    const hcdfMsg = await hcdfChannel.send({
+      components: [hcdfcontainer],
+      flags: MessageFlags.IsComponentsV2,
+    });
+    await msg.react("✅");
+    await hcdfMsg.react("✅");
+       const hcdfreactions = new EmbedBuilder()
+      .setColor(Colors.Red)
+      .setTitle("Raid Reactions")
+      .setDescription(
+        `Minimum Reaction Requirement is 3 Reactions to host the Raid.`,
+      )
+      .addFields(
+        { name: "RSF_Reactions", value: `✅ Reactions ${reactions_rsf}` },
+        { name: "HCDF_Reactions", value: `✅ Reactions ${reactions_hcdf}` },
+      )
+      .setFooter({
+        text: `${interaction.client.user.username} ● <t:${Math.floor(interaction.createdTimestamp / 1000)}:F> ● Raid ID: ${raidid}`,
+      });
+    await channel.send({ embeds: [rsfreactions] });
+    await hcdfChannel.send({ embeds: [hcdfreactions] });
   }
 }

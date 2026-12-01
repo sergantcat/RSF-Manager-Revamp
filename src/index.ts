@@ -1,5 +1,5 @@
-import 'dotenv/config';
-import path from 'node:path';
+import "dotenv/config";
+import path from "node:path";
 import {
   ChatInputCommandInteraction,
   Client,
@@ -7,27 +7,36 @@ import {
   GatewayIntentBits,
   REST,
   Routes,
-} from 'discord.js';
-import { loadCommands, loadEvents } from './loader.js';
+  Partials,
+} from "discord.js";
+import { loadCommands, loadEvents } from "./loader.js";
 
 const token = process.env.DISCORD_TOKEN?.trim();
 const clientId = process.env.DISCORD_CLIENT_ID?.trim();
 const guildId = process.env.DISCORD_GUILD_ID?.trim();
 
 if (!token) {
-  throw new Error('DISCORD_TOKEN is missing. Add it to the .env file.');
+  throw new Error("DISCORD_TOKEN is missing. Add it to the .env file.");
 }
 
 if (!clientId) {
-  throw new Error('DISCORD_CLIENT_ID is missing. Add it to the .env file.');
+  throw new Error("DISCORD_CLIENT_ID is missing. Add it to the .env file.");
 }
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds],
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessageReactions],
+  partials: [
+    Partials.Channel,
+    Partials.Message,
+    Partials.Reaction,
+    Partials.User,
+  ],
 });
 
-const commands = await loadCommands(path.resolve(process.cwd(), 'src', 'commands'));
-const events = await loadEvents(path.resolve(process.cwd(), 'src', 'events'));
+const commands = await loadCommands(
+  path.resolve(process.cwd(), "src", "commands"),
+);
+const events = await loadEvents(path.resolve(process.cwd(), "src", "events"));
 
 for (const event of events) {
   if (event.once) {
@@ -40,8 +49,10 @@ for (const event of events) {
 client.once(Events.ClientReady, async (readyClient) => {
   console.log(`Ready! Logged in as ${readyClient.user.tag}`);
 
-  const rest = new REST({ version: '10' }).setToken(token);
-  const commandData = [...commands.values()].map((command) => command.data.toJSON());
+  const rest = new REST({ version: "10" }).setToken(token);
+  const commandData = [...commands.values()].map((command) =>
+    command.data.toJSON(),
+  );
 
   try {
     if (guildId) {
@@ -56,7 +67,7 @@ client.once(Events.ClientReady, async (readyClient) => {
       console.log(`Registered ${commandData.length} global command(s).`);
     }
   } catch (error) {
-    console.error('Failed to register slash commands:', error);
+    console.error("Failed to register slash commands:", error);
   }
 });
 
@@ -71,7 +82,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
         await interaction.respond([]);
       }
     } catch (error) {
-      console.error(`Error handling autocomplete for /${interaction.commandName}:`, error);
+      console.error(
+        `Error handling autocomplete for /${interaction.commandName}:`,
+        error,
+      );
       if (!interaction.responded) {
         await interaction.respond([]);
       }
@@ -84,7 +98,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
   const command = commands.get(interaction.commandName);
   if (!command) {
     await interaction.reply({
-      content: 'Unknown command.',
+      content: "Unknown command.",
       ephemeral: true,
     });
     return;
@@ -96,7 +110,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     console.error(`Error executing /${interaction.commandName}:`, error);
 
     const response = {
-      content: 'There was an error while executing this command.',
+      content: "There was an error while executing this command.",
       ephemeral: true,
     };
 
