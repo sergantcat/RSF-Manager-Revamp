@@ -62,7 +62,12 @@ export const data = new SlashCommandBuilder()
           .setName("timestamp")
           .setDescription("UNIX timestamp (Not in the past)")
           .setRequired(true),
-      ),
+      )
+      .addStringOption(o=>o
+        .setName('reason')
+        .setDescription('reason')
+        .setRequired(true)
+      )
   )
   .addSubcommand((sub) =>
     sub
@@ -303,9 +308,12 @@ export async function execute(
         text: `${interaction.client.user.username} ● <t:${Math.floor(interaction.createdTimestamp / 1000)}:F> ● Raid ID: ${raidid}`,
       });
     const hcdfcontainer = new ContainerBuilder()
-      .setAccentColor(Colors.Blue)
+      .setAccentColor(Colors.DarkehrgBlue)
       .addTextDisplayComponents((TextDisplayComponent) =>
-        TextDisplayComponent.setContent(`# HCDF Raid Details`),
+        TextDisplayComponent.setContent(`# Warning RSF has scheduled a Raid`),
+      )
+      .addTextDisplayComponents(TextDisplayComponent=> TextDisplayComponent
+        .setContent('Follow the Leaders instructions')
       )
       .addSeparatorComponents((SeparatorComponent) =>
         SeparatorComponent.setDivider(true).setSpacing(
@@ -341,5 +349,18 @@ export async function execute(
       });
     await channel.send({ embeds: [rsfreactions] });
     await hcdfChannel.send({ embeds: [hcdfreactions] });
+  }
+  if(sub === "change") {
+    const timestamp = interaction.options.getInteger('timestamp')
+    const raid = interaction.options.getString('raid')
+    const reason =
+      interaction.options.getString("reason")?.trim() || "No Reason given";
+    const reason = `Raid Change Reason: \n\`\`\`\n${reaason}\n\`\`\``;
+
+    await db ('raid') ({
+      .change()
+    })
+    
+
   }
 }
