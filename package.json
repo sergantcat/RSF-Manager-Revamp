@@ -3,23 +3,21 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "packageManager": "bun@1.4.5",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "start": "tsx src/index.ts",
-    "deploy:commands": "tsx src/deploy-commands.ts",
+    "dev": "bun --watch src/index.ts",
+    "start": "bun src/index.ts",
+    "test": "bun test",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "discord.js": "^14.28.1",
-    "dotenv": "^18.0.10",
     "knex": "^3.3.0",
     "pg": "^8.23.1"
   },
   "devDependencies": {
-    "@types/node": "^24.10.1",
+    "@types/bun": "^1.4.5",
     "@types/pg": "^8.23.1",
-    "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }
 }
-
