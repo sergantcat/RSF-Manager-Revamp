@@ -48,7 +48,12 @@ export async function loadCommands(dir: string): Promise<Map<string, Command>> {
     const imported = await import(pathToFileURL(file).href);
     const command: Partial<Command> = imported.default ?? imported;
 
-    if (!command?.data?.name || typeof command.execute !== 'function') continue;
+    if (!command?.data?.name || typeof command.execute !== 'function') {
+      console.warn(
+        `Skipping ${path.relative(process.cwd(), file)}: it doesn't export both "data" and "execute" (unfinished command?).`
+      );
+      continue;
+    }
 
     const name = command.data.name;
     if (commands.has(name)) {
@@ -73,6 +78,10 @@ export async function loadEvents(dir: string): Promise<BotEvent[]> {
 
     if (Boolean(event?.name) && typeof event.execute === 'function') {
       events.push(event as BotEvent);
+    } else {
+      console.warn(
+        `Skipping ${path.relative(process.cwd(), file)}: it doesn't export an event with "name" and "execute".`
+      );
     }
   }
 
