@@ -3,7 +3,7 @@ import {
     ContainerBuilder,
     TextDisplayBuilder,
     SeparatorBuilder,
-    SeparatorSpasingSize,
+    SeparatorSpacingSize,
     ButtonBuilder,
     ActionRow,
     ButtonStyle,

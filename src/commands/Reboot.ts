@@ -4,15 +4,21 @@ import {
   SeparatorBuilder,
   SeparatorSpacingSize,
   Colors,
+  InteractionContextType,
   PermissionFlagsBits,
   SlashCommandBuilder,
   MessageFlags,
 } from "discord.js";
 import { randomUUID } from "node:crypto";
+import { shutdown } from "../lifecycle.js";
 
+// Note: this stops the bot cleanly. It only comes back if something restarts
+// it (pm2, systemd with Restart=always, Docker with a restart policy, ...).
 export const data = new SlashCommandBuilder()
   .setName("reboot")
-  .setDescription("Restart the bot");
+  .setDescription("Restart the bot")
+  .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+  .setContexts(InteractionContextType.Guild);
 
 function createStatusContainer(
   title: string,
@@ -56,6 +62,7 @@ export async function execute(
   }
 
   const rebootId = randomUUID();
+  console.log(`Reboot ${rebootId} requested by ${interaction.user.tag}.`);
   await interaction.reply({
     components: [
       createStatusContainer(
@@ -68,7 +75,6 @@ export async function execute(
     flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2,
   });
 
-  setTimeout(() => {
-    process.exit(0);
-  }, 1000);
+  // Close the Discord connection and database pool before exiting.
+  await shutdown(0);
 }
