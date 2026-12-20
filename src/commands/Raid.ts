@@ -308,7 +308,7 @@ export async function execute(
         text: `${interaction.client.user.username} ● <t:${Math.floor(interaction.createdTimestamp / 1000)}:F> ● Raid ID: ${raidid}`,
       });
     const hcdfcontainer = new ContainerBuilder()
-      .setAccentColor(Colors.DarkehrgBlue)
+      .setAccentColor(Colors.Blue)
       .addTextDisplayComponents((TextDisplayComponent) =>
         TextDisplayComponent.setContent(`# Warning RSF has scheduled a Raid`),
       )
@@ -357,10 +357,7 @@ export async function execute(
       interaction.options.getString("reason")?.trim() || "No Reason given";
     const reason = `Raid Change Reason: \n\`\`\`\n${reaason}\n\`\`\``;
 
-    await db ('raid') ({
-      .change()
-    })
-    
+   
     // Not Completed
 
   }
